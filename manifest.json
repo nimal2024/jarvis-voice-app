@@ -1,0 +1,10 @@
+{
+  "name": "Jarvis",
+  "short_name": "Jarvis",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#eaf3ff",
+  "theme_color": "#e8f1fb",
+  "orientation": "portrait",
+  "icons": []
+}

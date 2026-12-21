@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Jarvis</title>
+  <meta name="theme-color" content="#e8f1fb" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600;700;800&family=Noto+Sans+Sinhala:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-grad: linear-gradient(155deg, #f4f8ff 0%, #e6f2ff 45%, #efeaff 100%);
+      --card-bg: rgba(255, 255, 255, 0.72);
+      --card-border: rgba(255, 255, 255, 0.92);
+      --text-main: #0f2342;
+      --text-sub: #476082;
+      --accent: #0ea5e9;
+      --accent-dark: #0284c7;
+      --accent-soft: #dff2ff;
+      --shadow: 0 12px 32px rgba(32, 74, 135, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Noto Sans Sinhala', 'Inter', sans-serif;
+      background: var(--bg-grad);
+      color: var(--text-main);
+    }
+
+    .app {
+      position: relative;
+      width: 100%;
+      max-width: 480px;
+      height: 100dvh;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 18px 18px 20px;
+      overflow: hidden;
+    }
+
+    /* Ambient light blobs */
+    .blob {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(70px);
+      opacity: 0.45;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .blob-1 { width: 260px; height: 260px; background: #bae6fd; top: -60px; left: -60px; }
+    .blob-2 { width: 280px; height: 280px; background: #ddd6fe; bottom: -40px; right: -60px; }
+
+    /* Header */
+    header {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 4px;
+    }
+
+    .brand {
+      font-family: 'Inter', sans-serif;
+      font-size: 30px;
+      font-weight: 800;
+      letter-spacing: -0.6px;
+      color: var(--text-main);
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 10px;
+    }
+
+    .icon-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      border: 1px solid var(--card-border);
+      background: rgba(255, 255, 255, 0.78);
+      backdrop-filter: blur(12px);
+      display: grid;
+      place-items: center;
+      color: var(--text-main);
+      box-shadow: 0 6px 16px rgba(15, 35, 66, 0.06);
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.2s ease;
+    }
+    .icon-btn:active { transform: scale(0.92); }
+    .icon-btn svg { width: 20px; height: 20px; stroke-width: 1.8; }
+
+    /* Center dotted AI face */
+    .face-stage {
+      position: relative;
+      z-index: 1;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 240px;
+    }
+
+    .orbit-ring {
+      position: absolute;
+      width: 286px;
+      height: 286px;
+      border-radius: 50%;
+      border: 1.5px dashed rgba(14, 165, 233, 0.25);
+      pointer-events: none;
+      animation: spin 42s linear infinite;
+    }
+
+    .orbit-ring-2 {
+      position: absolute;
+      width: 240px;
+      height: 240px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(56, 189, 248, 0.18) 0%, rgba(167, 139, 250, 0.08) 55%, transparent 75%);
+      pointer-events: none;
+      transition: transform 0.3s ease;
+    }
+
+    .face-stage.listening .orbit-ring-2 { transform: scale(1.12); }
+    .face-stage.speaking .orbit-ring-2 { animation: pulseGlow 1.1s ease-in-out infinite alternate; }
+
+    #faceCanvas {
+      width: 280px;
+      height: 280px;
+      display: block;
+      position: relative;
+      z-index: 2;
+      cursor: pointer;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes pulseGlow {
+      from { transform: scale(1.0); opacity: 0.7; }
+      to { transform: scale(1.18); opacity: 1; }
+    }
+
+    /* Status card */
+    .status-card {
+      position: relative;
+      z-index: 2;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      backdrop-filter: blur(18px);
+      border-radius: 24px;
+      padding: 18px 20px 16px;
+      text-align: center;
+      box-shadow: var(--shadow);
+      margin-bottom: 14px;
+    }
+
+    .wave {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      height: 36px;
+      margin-bottom: 10px;
+    }
+
+    .wave span {
+      width: 4px;
+      border-radius: 4px;
+      background: linear-gradient(180deg, #38bdf8, #818cf8);
+      height: 8px;
+      opacity: 0.55;
+      transition: height 0.2s ease;
+    }
+
+    .wave.active span {
+      opacity: 1;
+      animation: waveBar 0.9s ease-in-out infinite;
+    }
+    .wave.active span:nth-child(2n) { animation-delay: 0.15s; }
+    .wave.active span:nth-child(3n) { animation-delay: 0.3s; }
+    .wave.active span:nth-child(4n) { animation-delay: 0.45s; }
+
+    @keyframes waveBar {
+      0%, 100% { height: 8px; }
+      50% { height: 32px; }
+    }
+
+    #statusTitle {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-bottom: 4px;
+    }
+
+    #statusText {
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--text-sub);
+      max-height: 92px;
+      overflow-y: auto;
+      word-break: break-word;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-sub);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #22c55e;
+      box-shadow: 0 0 8px rgba(34, 197, 94, 0.5);
+    }
+    .dot.busy { background: #0ea5e9; box-shadow: 0 0 8px rgba(14, 165, 233, 0.6); }
+    .dot.err { background: #ef4444; box-shadow: 0 0 8px rgba(239, 68, 68, 0.5); }
+
+    /* Bottom mic bar */
+    .mic-bar {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: rgba(255, 255, 255, 0.82);
+      border: 1px solid var(--card-border);
+      backdrop-filter: blur(18px);
+      border-radius: 22px;
+      padding: 10px 14px;
+      box-shadow: var(--shadow);
+    }
+
+    .mic-trigger {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      border: none;
+      background: linear-gradient(135deg, #0ea5e9, #38bdf8);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      box-shadow: 0 8px 18px rgba(14, 165, 233, 0.35);
+      transition: transform 0.15s ease;
+    }
+    .mic-trigger:active { transform: scale(0.92); }
+    .mic-trigger.listening {
+      background: linear-gradient(135deg, #ef4444, #f97316);
+      box-shadow: 0 8px 18px rgba(239, 68, 68, 0.35);
+    }
+
+    .mic-meta {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .mic-meta-title {
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--text-main);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .mic-tags {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 3px;
+      font-size: 11.5px;
+      color: var(--text-sub);
+    }
+
+    .pill {
+      background: var(--accent-soft);
+      color: var(--accent-dark);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+
+    .stop-speak-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 1px solid rgba(15, 35, 66, 0.08);
+      background: #fff;
+      color: var(--text-sub);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    /* Modal (responsive, never overflows horizontally) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 35, 66, 0.28);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 50;
+      padding: 12px;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      width: 100%;
+      max-width: 460px;
+      max-height: 88dvh;
+      overflow-y: auto;
+      background: #f8fbff;
+      border: 1px solid #fff;
+      border-radius: 26px;
+      padding: 20px 18px 22px;
+      box-shadow: 0 20px 50px rgba(15, 35, 66, 0.18);
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .modal-head h2 {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .section {
+      background: #fff;
+      border: 1px solid #e2ecfa;
+      border-radius: 18px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+
+    .section h3 {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-bottom: 8px;
+    }
+
+    .field {
+      margin-bottom: 10px;
+    }
+    .field:last-child { margin-bottom: 0; }
+
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-sub);
+      margin-bottom: 4px;
+    }
+
+    input[type="text"],
+    input[type="password"],
+    select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid #cbd9ec;
+      background: #f8fbff;
+      color: var(--text-main);
+      font-size: 13.5px;
+      font-family: inherit;
+      outline: none;
+    }
+    input:focus, select:focus { border-color: var(--accent); background: #fff; }
+
+    .row-inline {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .btn-primary {
+      width: 100%;
+      padding: 12px 14px;
+      border: none;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #0ea5e9, #2563eb);
+      color: #fff;
+      font-size: 14.5px;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      box-shadow: 0 8px 18px rgba(14, 165, 233, 0.25);
+    }
+
+    .btn-secondary {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #bfd7f6;
+      border-radius: 12px;
+      background: #eef6ff;
+      color: #0369a1;
+      font-size: 13.5px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    .hint {
+      font-size: 11.5px;
+      color: var(--text-sub);
+      margin-top: 6px;
+      line-height: 1.45;
+    }
+
+    .chat-log {
+      max-height: 320px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .msg {
+      padding: 10px 12px;
+      border-radius: 14px;
+      font-size: 13.5px;
+      line-height: 1.45;
+    }
+    .msg.user { background: #e0f2fe; align-self: flex-end; max-width: 88%; }
+    .msg.bot { background: #fff; border: 1px solid #e2ecfa; align-self: flex-start; max-width: 92%; }
+  </style>
+</head>
+<body>
+  <div class="blob blob-1"></div>
+  <div class="blob blob-2"></div>
+
+  <div class="app">
+    <header>
+      <div class="brand">Jarvis</div>
+      <div class="header-actions">
+        <button class="icon-btn" id="historyBtn" title="කතාබහ ඉතිහාසය">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        </button>
+        <button class="icon-btn" id="googleQuickBtn" title="Google ගිණුම">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+        </button>
+        <button class="icon-btn" id="settingsBtn" title="සැකසුම්">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="face-stage" id="faceStage">
+      <div class="orbit-ring"></div>
+      <div class="orbit-ring-2"></div>
+      <canvas id="faceCanvas" width="560" height="560" aria-label="Jarvis"></canvas>
+    </main>
+
+    <div>
+      <section class="status-card">
+        <div class="wave" id="waveAnim">
+          <span></span><span></span><span></span><span></span><span></span><span></span>
+          <span></span><span></span><span></span><span></span><span></span><span></span>
+        </div>
+        <div id="statusTitle">මම අහගෙන ඉන්නේ...</div>
+        <div id="statusText">ඔබ කැමති දෙයක් අහන්න</div>
+        <div class="status-badge">
+          <span class="dot" id="statusDot"></span>
+          <span id="statusBadgeText">Jarvis සක්‍රියයි</span>
+        </div>
+      </section>
+
+      <footer class="mic-bar">
+        <button class="mic-trigger" id="micBtn" title="කතා කරන්න">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="2" width="6" height="12" rx="3"/>
+            <path d="M5 10a7 7 0 0 0 14 0"/>
+            <line x1="12" y1="17" x2="12" y2="22"/>
+            <line x1="8" y1="22" x2="16" y2="22"/>
+          </svg>
+        </button>
+        <div class="mic-meta">
+          <div class="mic-meta-title" id="micHint">සවන් දෙමින් — 'Jarvis' කියන්න</div>
+          <div class="mic-tags">
+            <span class="pill" id="wakePill">Wake: Jarvis</span>
+            <span id="aiPill">Gemini AI සක්‍රියයි</span>
+          </div>
+        </div>
+        <button class="stop-speak-btn" id="stopSpeakBtn" title="හඬ නවතන්න">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+        </button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>Jarvis සැකසුම්</h2>
+        <button class="icon-btn" id="closeSettingsBtn" style="width:36px;height:36px;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div class="section">
+        <h3>1. Gemini AI සැකසුම්</h3>
+        <div class="field">
+          <label for="apiKeyInput">Gemini API Key</label>
+          <input type="password" id="apiKeyInput" placeholder="AIzaSy..." />
+          <div class="hint">Google AI Studio වෙතින් නොමිලේ ලබාගත් API Key එක මෙතැන දමන්න. මෙය ඔබේ දුරකථනයේ පමණක් සුරැකේ.</div>
+        </div>
+        <div class="field">
+          <label for="modelSelect">Gemini Model (404 දෝෂය වළක්වා ගැනීමට)</label>
+          <select id="modelSelect">
+            <option value="gemini-2.0-flash">gemini-2.0-flash (නිර්දේශිත)</option>
+            <option value="gemini-1.5-flash">gemini-1.5-flash</option>
+            <option value="gemini-1.5-flash-8b">gemini-1.5-flash-8b</option>
+            <option value="gemini-2.5-flash-preview-05-20">gemini-2.5-flash-preview-05-20</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="section">
+        <h3>2. Gmail සහ Google Drive (විකල්ප)</h3>
+        <div class="field">
+          <label for="clientIdInput">Google OAuth Client ID</label>
+          <input type="text" id="clientIdInput" placeholder="1234567890-xxxx.apps.googleusercontent.com" />
+        </div>
+        <button class="btn-secondary" id="connectGoogleBtn" type="button">Google ගිණුම සම්බන්ධ කරන්න</button>
+        <div class="hint" id="googleStatusText">තත්ත්වය: සම්බන්ධ නැත</div>
+      </div>
+
+      <div class="section">
+        <h3>3. හඬ සහ Wake Word සැකසුම්</h3>
+        <div class="field">
+          <label for="wakeWordInput">අවදි කරන නම (Wake Word)</label>
+          <input type="text" id="wakeWordInput" value="Jarvis" />
+        </div>
+        <div class="field">
+          <label for="langSelect">භාෂාව</label>
+          <select id="langSelect">
+            <option value="si-LK">සිංහල (Sinhala)</option>
+            <option value="en-US">English</option>
+          </select>
+        </div>
+        <div class="field row-inline">
+          <label style="margin:0;">කතා කරලා උත්තර දෙන්න (Voice Reply)</label>
+          <input type="checkbox" id="ttsToggle" checked style="width:20px;height:20px;" />
+        </div>
+      </div>
+
+      <button class="btn-primary" id="saveSettingsBtn" type="button">සැකසුම් සේව් කරන්න</button>
+    </div>
+  </div>
+
+  <!-- History Modal -->
+  <div class="modal-backdrop" id="historyModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>කතාබහ ඉතිහාසය</h2>
+        <button class="icon-btn" id="closeHistoryBtn" style="width:36px;height:36px;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="chat-log" id="chatLog">
+        <div class="msg bot">තවම කතාබහක් නැත. මයික් බොත්තම ඔබා ප්‍රශ්නයක් අහන්න.</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ---------- Service Worker ----------
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+
+    // ---------- Settings Storage ----------
+    const defaults = {
+      apiKey: '',
+      model: 'gemini-2.0-flash',
+      clientId: '',
+      wakeWord: 'Jarvis',
+      lang: 'si-LK',
+      tts: true
+    };
+    let settings = { ...defaults, ...JSON.parse(localStorage.getItem('jarvis_settings') || '{}') };
+    let googleToken = '';
+    let chatHistory = [];
+
+    const $ = (id) => document.getElementById(id);
+
+    function applySettingsUI() {
+      $('apiKeyInput').value = settings.apiKey;
+      $('modelSelect').value = settings.model;
+      $('clientIdInput').value = settings.clientId;
+      $('wakeWordInput').value = settings.wakeWord || 'Jarvis';
+      $('langSelect').value = settings.lang || 'si-LK';
+      $('ttsToggle').checked = settings.tts !== false;
+      $('wakePill').textContent = `Wake: ${settings.wakeWord || 'Jarvis'}`;
+      $('micHint').textContent = `සවන් දෙමින් — '${settings.wakeWord || 'Jarvis'}' කියන්න`;
+      $('aiPill').textContent = settings.apiKey ? 'Gemini AI සක්‍රියයි' : 'API Key දමන්න';
+    }
+    applySettingsUI();
+
+    function setStatus(title, text, mode = 'idle') {
+      $('statusTitle').textContent = title;
+      $('statusText').textContent = text;
+      const dot = $('statusDot');
+      const wave = $('waveAnim');
+      const stage = $('faceStage');
+      dot.className = 'dot';
+      wave.classList.remove('active');
+      stage.classList.remove('listening', 'speaking');
+      if (mode === 'listening') {
+        dot.classList.add('busy');
+        wave.classList.add('active');
+        stage.classList.add('listening');
+        $('statusBadgeText').textContent = 'සවන් දෙමින්...';
+        $('micBtn').classList.add('listening');
+      } else if (mode === 'speaking') {
+        dot.classList.add('busy');
+        wave.classList.add('active');
+        stage.classList.add('speaking');
+        $('statusBadgeText').textContent = 'Jarvis කතා කරමින්...';
+        $('micBtn').classList.remove('listening');
+      } else if (mode === 'thinking') {
+        dot.classList.add('busy');
+        $('statusBadgeText').textContent = 'සිතමින්...';
+        $('micBtn').classList.remove('listening');
+      } else if (mode === 'error') {
+        dot.classList.add('err');
+        $('statusBadgeText').textContent = 'දෝෂයක් ඇතිවිය';
+        $('micBtn').classList.remove('listening');
+      } else {
+        $('statusBadgeText').textContent = `${settings.wakeWord || 'Jarvis'} සක්‍රියයි`;
+        $('micBtn').classList.remove('listening');
+      }
+      faceMode = mode;
+    }
+
+    // ---------- Modals ----------
+    $('settingsBtn').onclick = () => $('settingsModal').classList.add('open');
+    $('googleQuickBtn').onclick = () => $('settingsModal').classList.add('open');
+    $('closeSettingsBtn').onclick = () => $('settingsModal').classList.remove('open');
+    $('historyBtn').onclick = () => {
+      renderHistory();
+      $('historyModal').classList.add('open');
+    };
+    $('closeHistoryBtn').onclick = () => $('historyModal').classList.remove('open');
+
+    $('saveSettingsBtn').onclick = () => {
+      settings.apiKey = $('apiKeyInput').value.trim();
+      settings.model = $('modelSelect').value;
+      settings.clientId = $('clientIdInput').value.trim();
+      settings.wakeWord = $('wakeWordInput').value.trim() || 'Jarvis';
+      settings.lang = $('langSelect').value;
+      settings.tts = $('ttsToggle').checked;
+      localStorage.setItem('jarvis_settings', JSON.stringify(settings));
+      applySettingsUI();
+      $('settingsModal').classList.remove('open');
+      setStatus('සැකසුම් සුරැකුණා', 'ඔබ කැමති දෙයක් අහන්න', 'idle');
+    };
+
+    function renderHistory() {
+      const box = $('chatLog');
+      if (!chatHistory.length) {
+        box.innerHTML = '<div class="msg bot">තවම කතාබහක් නැත. මයික් බොත්තම ඔබා ප්‍රශ්නයක් අහන්න.</div>';
+        return;
+      }
+      box.innerHTML = chatHistory.map(m =>
+        `<div class="msg ${m.role === 'user' ? 'user' : 'bot'}">${m.text.replace(/</g, '&lt;')}</div>`
+      ).join('');
+      box.scrollTop = box.scrollHeight;
+    }
+
+    // ---------- Google OAuth (Gmail/Drive) ----------
+    $('connectGoogleBtn').onclick = () => {
+      if (!settings.clientId && !$('clientIdInput').value.trim()) {
+        $('googleStatusText').textContent = 'කරුණාකර මුලින් OAuth Client ID එක ඇතුළත් කරන්න.';
+        return;
+      }
+      const cid = $('clientIdInput').value.trim() || settings.clientId;
+      const script = document.createElement('script');
+      script.src = 'https://accounts.google.com/gsi/client';
+      script.onload = () => {
+        const tokenClient = google.accounts.oauth2.initTokenClient({
+          client_id: cid,
+          scope: 'https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/drive.readonly',
+          callback: (resp) => {
+            if (resp.access_token) {
+              googleToken = resp.access_token;
+              $('googleStatusText').textContent = 'තත්ත්වය: Google ගිණුම සාර්ථකව සම්බන්ධ විය ✓';
+            } else {
+              $('googleStatusText').textContent = 'සම්බන්ධ කිරීම අසාර්ථක විය.';
+            }
+          }
+        });
+        tokenClient.requestAccessToken();
+      };
+      document.head.appendChild(script);
+    };
+
+    // ---------- Text-to-Speech ----------
+    function speak(text) {
+      if (!settings.tts || !('speechSynthesis' in window)) {
+        setStatus('Jarvis පිළිතුර', text, 'idle');
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = settings.lang || 'si-LK';
+      utter.rate = 0.98;
+      utter.pitch = 1.0;
+
+      const voices = window.speechSynthesis.getVoices();
+      const exact = voices.find(v => v.lang && v.lang.toLowerCase().startsWith(utter.lang.split('-')[0].toLowerCase()));
+      if (exact) utter.voice = exact;
+
+      utter.onstart = () => setStatus('Jarvis කතා කරමින්...', text, 'speaking');
+      utter.onend = () => setStatus('මම අහගෙන ඉන්නේ...', text, 'idle');
+      utter.onerror = () => setStatus('Jarvis පිළිතුර', text, 'idle');
+      window.speechSynthesis.speak(utter);
+    }
+
+    $('stopSpeakBtn').onclick = () => {
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      setStatus('මම අහගෙන ඉන්නේ...', 'ඔබ කැමති දෙයක් අහන්න', 'idle');
+    };
+
+    // ---------- Gemini API Call ----------
+    async function askGemini(promptText) {
+      if (!settings.apiKey) {
+        setStatus('API Key අවශ්‍යයි', 'කරුණාකර ඉහළ දකුණු කෙළවරේ ඇති සැකසුම් (Settings) බොත්තම ඔබා ඔබේ Gemini API Key එක දමන්න.', 'error');
+        return;
+      }
+      setStatus('සිතමින්...', `"${promptText}"`, 'thinking');
+      chatHistory.push({ role: 'user', text: promptText });
+
+      const sysPrompt = settings.lang === 'si-LK'
+        ? 'ඔබේ නම Jarvis. ඔබ කාරුණික, කෙටි සහ පැහැදිලි සිංහලෙන් පිළිතුරු දෙන AI හඬ සහායකයෙකි. කතා කරන විට පහසුවෙන් ඇසෙන පරිදි වාක්‍ය 2-4 කින් පිළිතුරු දෙන්න.'
+        : 'You are Jarvis, a friendly, concise AI voice assistant. Answer clearly in 2-4 sentences.';
+
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(settings.model)}:generateContent?key=${encodeURIComponent(settings.apiKey)}`;
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            system_instruction: { parts: [{ text: sysPrompt }] },
+            contents: [{ role: 'user', parts: [{ text: promptText }] }]
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          const msg = data?.error?.message || `HTTP ${res.status}`;
+          setStatus(`Gemini Error (${res.status})`, msg, 'error');
+          return;
+        }
+        const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || 'සමාවෙන්න, පිළිතුරක් ලබාගැනීමට නොහැකි වුණා.';
+        chatHistory.push({ role: 'bot', text: reply });
+        speak(reply);
+      } catch (err) {
+        setStatus('සම්බන්ධතා දෝෂයකි', 'අන්තර්ජාල සම්බන්ධතාවය සහ API Key එක පරීක්ෂා කරන්න.', 'error');
+      }
+    }
+
+    // ---------- Speech Recognition ----------
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null;
+    let isListening = false;
+
+    function startListening() {
+      if (!SpeechRecognition) {
+        setStatus('සහය නොදක්වයි', 'මෙම බ්‍රවුසරයේ කටහඬින් සවන්දීමට සහය නැත. Chrome භාවිතා කරන්න.', 'error');
+        return;
+      }
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      if (isListening && recognition) {
+        recognition.stop();
+        return;
+      }
+      recognition = new SpeechRecognition();
+      recognition.lang = settings.lang || 'si-LK';
+      recognition.interimResults = true;
+      recognition.maxAlternatives = 1;
+
+      let finalTranscript = '';
+      recognition.onstart = () => {
+        isListening = true;
+        setStatus('සවන් දෙමින්...', 'ඔබේ ප්‍රශ්නය කියන්න...', 'listening');
+      };
+      recognition.onresult = (event) => {
+        let interim = '';
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          if (event.results[i].isFinal) finalTranscript += event.results[i][0].transcript;
+          else interim += event.results[i][0].transcript;
+        }
+        $('statusText').textContent = finalTranscript || interim || 'සවන් දෙමින්...';
+      };
+      recognition.onerror = () => {
+        isListening = false;
+        setStatus('මම අහගෙන ඉන්නේ...', 'හඬ හඳුනාගැනීමට නොහැකි විය. නැවත උත්සාහ කරන්න.', 'idle');
+      };
+      recognition.onend = () => {
+        isListening = false;
+        const cleaned = finalTranscript.trim();
+        if (cleaned) {
+          askGemini(cleaned);
+        } else {
+          setStatus('මම අහගෙන ඉන්නේ...', 'ඔබ කැමති දෙයක් අහන්න', 'idle');
+        }
+      };
+      recognition.start();
+    }
+
+    $('micBtn').onclick = startListening;
+    $('faceCanvas').onclick = startListening;
+
+    // ---------- Animated Dotted 3D AI Face ----------
+    const canvas = $('faceCanvas');
+    const ctx = canvas.getContext('2d');
+    let faceMode = 'idle';
+    let t = 0;
+
+    // Generate dotted points shaping a calm futuristic human face
+    const dots = [];
+    for (let y = -1.15; y <= 1.15; y += 0.085) {
+      const halfWidth = Math.sqrt(Math.max(0, 1 - (y / 1.18) ** 2)) * 0.88 * (y > 0.2 ? (1 - (y - 0.2) * 0.22) : 1);
+      for (let x = -halfWidth; x <= halfWidth; x += 0.085) {
+        const zBase = Math.sqrt(Math.max(0, 1 - (x / 0.92) ** 2 - (y / 1.2) ** 2));
+        // Eyes indent
+        const leftEye = Math.hypot((x + 0.32) / 0.16, (y + 0.18) / 0.09);
+        const rightEye = Math.hypot((x - 0.32) / 0.16, (y + 0.18) / 0.09);
+        // Nose ridge
+        const nose = Math.exp(-((x / 0.11) ** 2)) * Math.exp(-(((y - 0.05) / 0.32) ** 2)) * 0.18;
+        // Mouth curve
+        const mouthY = 0.48 - Math.cos(x * 4.5) * 0.05;
+        const mouth = (Math.abs(x) < 0.32 && Math.abs(y - mouthY) < 0.065) ? 1 : 0;
+
+        const isEye = (leftEye < 1.05 || rightEye < 1.05);
+        dots.push({ x, y, z: zBase + nose, isEye, mouth, isNose: Math.abs(x) < 0.08 && y > -0.15 && y < 0.25 });
+      }
+    }
+
+    function drawFace() {
+      t += 0.035;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const cx = canvas.width / 2;
+      const cy = canvas.height / 2 + Math.sin(t * 0.7) * 5;
+      const scale = 178;
+
+      // Soft inner halo
+      const halo = ctx.createRadialGradient(cx, cy, 40, cx, cy, 240);
+      halo.addColorStop(0, 'rgba(56, 189, 248, 0.25)');
+      halo.addColorStop(0.55, 'rgba(99, 102, 241, 0.10)');
+      halo.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 240, 0, Math.PI * 2);
+      ctx.fill();
+
+      const rotY = Math.sin(t * 0.4) * 0.09;
+      const blink = Math.sin(t * 0.65) > 0.96 ? 0.25 : 1;
+      const mouthOpen = faceMode === 'speaking' ? (0.5 + Math.abs(Math.sin(t * 5.2)) * 1.4) : 0;
+
+      dots.forEach(p => {
+        let px = p.x;
+        let py = p.y;
+        let pz = p.z;
+
+        if (p.mouth) py += (p.y > 0.48 ? 1 : -1) * mouthOpen * 0.045;
+        const rx = px * Math.cos(rotY) + pz * Math.sin(rotY);
+        const rz = -px * Math.sin(rotY) + pz * Math.cos(rotY);
+
+        const sx = cx + rx * scale;
+        const sy = cy + py * scale;
+
+        let alpha = 0.28 + rz * 0.65;
+        let r = 2.0 + rz * 2.2;
+        let color = `rgba(14, 165, 233, ${alpha.toFixed(2)})`;
+
+        if (p.isEye) {
+          r = 3.2 * blink + 0.8;
+          color = `rgba(2, 132, 199, ${Math.min(1, alpha + 0.25).toFixed(2)})`;
+        } else if (p.mouth) {
+          r = faceMode === 'speaking' ? 3.8 : 2.9;
+          color = `rgba(6, 182, 212, ${Math.min(1, alpha + 0.2).toFixed(2)})`;
+        } else if (p.isNose) {
+          color = `rgba(56, 189, 248, ${Math.min(1, alpha + 0.15).toFixed(2)})`;
+        } else if (faceMode === 'listening') {
+          color = `rgba(59, 130, 246, ${Math.min(1, alpha + 0.15).toFixed(2)})`;
+        }
+
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(sx, sy, Math.max(1.2, r), 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      requestAnimationFrame(drawFace);
+    }
+    drawFace();
+  </script>
+</body>
+</html>
